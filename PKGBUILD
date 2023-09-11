@@ -19,7 +19,6 @@ b2sums=('e642be77d3402e4b42235cf13767fcef7279bc232c3e0b62bd012026293faae4a6dcaac
 
 prepare() {
   cd "${pkgname}-${pkgver}"
-  sed -i 's/"vendored-libgit2"//' Cargo.toml
   cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
 }
 
