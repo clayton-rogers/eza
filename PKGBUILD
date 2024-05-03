@@ -4,7 +4,7 @@
 
 pkgname=eza
 pkgver=0.18.14
-pkgrel=2
+pkgrel=3
 pkgdesc="A modern replacement for ls (community fork of exa)"
 url="https://github.com/eza-community/eza"
 arch=(x86_64)
@@ -14,7 +14,8 @@ replaces=(exa)
 conflicts=(exa)
 depends=(gcc-libs # libgcc_s.so
          glibc # libc.so libm.so
-         libgit2 libgit2.so)
+         libgit2
+         zlib)
 makedepends=("cargo" "pandoc")
 source=("$url/archive/v$pkgver/$pkgname-$pkgver.tar.gz")
 sha256sums=('f8f42ed466c02eaaa2b157ef976d29f1c38a6ff13064be52baed70e4943f2481')
@@ -43,6 +44,8 @@ check() {
 
 
 package() {
+  depends+=(libgit2.so
+            zlib.so)
   cd "${pkgname}-${pkgver}"
   install -Dm755 "target/release/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
   ln -s eza "${pkgdir}/usr/bin/exa"
