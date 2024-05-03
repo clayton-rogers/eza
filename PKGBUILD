@@ -4,7 +4,7 @@
 
 pkgname=eza
 pkgver=0.18.14
-pkgrel=3
+pkgrel=4
 pkgdesc="A modern replacement for ls (community fork of exa)"
 url="https://github.com/eza-community/eza"
 arch=(x86_64)
