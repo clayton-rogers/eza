@@ -4,7 +4,7 @@
 
 pkgname=eza
 pkgver=0.18.20
-pkgrel=2
+pkgrel=3
 pkgdesc="A modern replacement for ls (community fork of exa)"
 url="https://github.com/eza-community/eza"
 arch=(x86_64)
@@ -34,6 +34,9 @@ prepare() {
 
 build() {
   cd "${pkgname}-${pkgver}"
+  # Make sure the build fails if our system libgit2 is out
+  # of range rather than silently starting to vendor it.
+  export LIBGIT2_NO_VENDOR=1
   CFLAGS+=' -ffat-lto-objects'
   cargo build --frozen --release
   mkdir -p target/man
