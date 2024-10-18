@@ -14,8 +14,7 @@ replaces=(exa)
 conflicts=(exa)
 depends=(gcc-libs # libgcc_s.so
          glibc # libc.so libm.so
-         libgit2
-         zlib)
+         libgit2)
 makedepends=(cargo
              pandoc)
 source=("$url/archive/v$pkgver/$pkgname-$pkgver.tar.gz")
@@ -48,8 +47,7 @@ check() {
 
 
 package() {
-  depends+=(libgit2.so
-            libz.so)
+  depends+=(libgit2.so)
   cd "${pkgname}-${pkgver}"
   install -Dm755 "target/release/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
   ln -s eza "${pkgdir}/usr/bin/exa"
