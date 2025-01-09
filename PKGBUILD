@@ -3,7 +3,7 @@
 # Maintainer: Orhun Parmaksız <orhun@archlinux.org>
 
 pkgname=eza
-pkgver=0.20.15
+pkgver=0.20.16
 pkgrel=1
 pkgdesc="A modern replacement for ls (community fork of exa)"
 url="https://github.com/eza-community/eza"
@@ -18,8 +18,8 @@ depends=(gcc-libs # libgcc_s.so
 makedepends=(cargo
              pandoc)
 source=("$url/archive/v$pkgver/$pkgname-$pkgver.tar.gz")
-sha256sums=('cbb50e61b35b06ccf487ee6cc88d3b624931093546194dd5a2bbd509ed1786d6')
-b2sums=('4de5922c24b060e832e35f4dac9d88c405a89b7b02f82e0f24d60f199847b220a192c091c9332d521075ef49eb36b4c3d626e5be0cf8666a24cad58e073bd9cf')
+sha256sums=('be5eb8d314f817bbfdcad4d21e66d2a8c4006ba4619735297b5233887ebdbe99')
+b2sums=('ff2ecf7409808b323674463d5363dbae2c199d13c94dd81c605f1b55d66168f577454dd8a58ee755bbbe18ba508d3feb7665d8d53c5038675734d2186d8a8226')
 
 prepare() {
   cd "${pkgname}-${pkgver}"
