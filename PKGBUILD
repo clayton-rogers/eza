@@ -23,7 +23,7 @@ b2sums=('21cc00cf3ca9e9d6607fd198133fc159ac521188d417fad9f7ee7661b05e2fba4b16327
 
 prepare() {
   cd "${pkgname}-${pkgver}"
-  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
 }
 
 build() {
