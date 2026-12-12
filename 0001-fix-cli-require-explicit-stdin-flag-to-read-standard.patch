@@ -1,0 +1,258 @@
+From fd1a009bb3a19a6b36644c59dd244fd73292578c Mon Sep 17 00:00:00 2001
+From: cha133 <cha133@vip.qq.com>
+Date: Fri, 21 Aug 2026 23:24:10 +0800
+Subject: [PATCH 1/2] fix(cli)!: require explicit --stdin flag to read standard
+ input
+
+- Remove implicit stdin reading when !stdin.is_terminal()
+- Only read from stdin if --stdin flag is explicitly passed
+- Ensure eza does not block in non-interactive/subshell/pipe environments
+- Default to current directory . when no file arguments are given and --stdin is not used
+- Add unit tests and integration tests covering stdin behavior
+
+Fixes #1568
+Fixes #1725
+Fixes #1563
+---
+ src/main.rs             | 30 +++++++-------
+ src/options/stdin.rs    | 42 ++++++++++++++++++--
+ src/options/vars.rs     |  5 +++
+ tests/stdin_behavior.rs | 88 +++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 146 insertions(+), 19 deletions(-)
+ create mode 100644 tests/stdin_behavior.rs
+
+diff --git a/src/main.rs b/src/main.rs
+index 06209887..7c9897e8 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -53,23 +53,23 @@ fn main() {
+     };
+     match Options::deduce(&cli, &LiveVars) {
+         Ok(options) => {
+-            if input_paths.is_empty() {
+-                match &options.stdin {
+-                    FilesInput::Args => {
++            match &options.stdin {
++                FilesInput::Stdin(separator) => {
++                    stdin()
++                        .read_to_string(&mut input)
++                        .expect("Failed to read from stdin");
++                    input_paths.extend(
++                        input
++                            .split(&separator.clone().into_string().unwrap_or("\n".to_string()))
++                            .map(OsStr::new)
++                            .filter(|s| !s.is_empty())
++                            .collect::<Vec<_>>(),
++                    );
++                }
++                FilesInput::Args => {
++                    if input_paths.is_empty() {
+                         input_paths = vec![OsStr::new(".")];
+                     }
+-                    FilesInput::Stdin(separator) => {
+-                        stdin()
+-                            .read_to_string(&mut input)
+-                            .expect("Failed to read from stdin");
+-                        input_paths.extend(
+-                            input
+-                                .split(&separator.clone().into_string().unwrap_or("\n".to_string()))
+-                                .map(OsStr::new)
+-                                .filter(|s| !s.is_empty())
+-                                .collect::<Vec<_>>(),
+-                        );
+-                    }
+                 }
+             }
+ 
+diff --git a/src/options/stdin.rs b/src/options/stdin.rs
+index a73f8370..b318fad4 100644
+--- a/src/options/stdin.rs
++++ b/src/options/stdin.rs
+@@ -9,10 +9,8 @@ use clap::ArgMatches;
+ use crate::options::Vars;
+ use crate::options::vars::EZA_STDIN_SEPARATOR;
+ use std::ffi::OsString;
+-use std::io;
+-use std::io::IsTerminal;
+ 
+-#[derive(Debug, PartialEq)]
++#[derive(Debug, PartialEq, Eq)]
+ pub enum FilesInput {
+     Stdin(OsString),
+     Args,
+@@ -20,7 +18,7 @@ pub enum FilesInput {
+ 
+ impl FilesInput {
+     pub fn deduce<V: Vars>(matches: &ArgMatches, vars: &V) -> Self {
+-        if matches.get_flag("stdin") || !io::stdin().is_terminal() {
++        if matches.get_flag("stdin") {
+             let separator = vars
+                 .get(EZA_STDIN_SEPARATOR)
+                 .unwrap_or(OsString::from("\n"));
+@@ -30,3 +28,39 @@ impl FilesInput {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::options::parser::test::mock_cli;
++    use crate::options::vars::test::MockVars;
++
++    #[test]
++    fn deduce_stdin_disabled_by_default() {
++        let vars = MockVars::default();
++        assert_eq!(
++            FilesInput::deduce(&mock_cli(vec![""]), &vars),
++            FilesInput::Args
++        );
++    }
++
++    #[test]
++    fn deduce_stdin_enabled_with_flag() {
++        let vars = MockVars::default();
++        assert_eq!(
++            FilesInput::deduce(&mock_cli(vec!["--stdin"]), &vars),
++            FilesInput::Stdin(OsString::from("\n"))
++        );
++    }
++
++    #[test]
++    fn deduce_stdin_custom_separator() {
++        let mut vars = MockVars::default();
++        let sep = OsString::from("0");
++        vars.set(EZA_STDIN_SEPARATOR, &sep);
++        assert_eq!(
++            FilesInput::deduce(&mock_cli(vec!["--stdin"]), &vars),
++            FilesInput::Stdin(OsString::from("0"))
++        );
++    }
++}
+diff --git a/src/options/vars.rs b/src/options/vars.rs
+index b1b477dc..540875e3 100644
+--- a/src/options/vars.rs
++++ b/src/options/vars.rs
+@@ -120,6 +120,7 @@ pub mod test {
+         pub luminance: OsString,
+         pub icons: OsString,
+         pub time: OsString,
++        pub stdin_separator: OsString,
+     }
+ 
+     impl Vars for MockVars {
+@@ -143,6 +144,9 @@ pub mod test {
+                 "COLUMNS" if !self.columns.is_empty() => Some(self.columns.clone()),
+                 "NO_COLOR" if !self.no_colors.is_empty() => Some(self.no_colors.clone()),
+                 "TIME_STYLE" if !self.time.is_empty() => Some(self.time.clone()),
++                "EZA_STDIN_SEPARATOR" if !self.stdin_separator.is_empty() => {
++                    Some(self.stdin_separator.clone())
++                }
+                 _ => None,
+             }
+         }
+@@ -161,6 +165,7 @@ pub mod test {
+                 "COLUMNS" => self.columns = value.clone(),
+                 "NO_COLOR" => self.no_colors = value.clone(),
+                 "TIME_STYLE" => self.time = value.clone(),
++                "EZA_STDIN_SEPARATOR" => self.stdin_separator = value.clone(),
+                 _ => (),
+             };
+         }
+diff --git a/tests/stdin_behavior.rs b/tests/stdin_behavior.rs
+new file mode 100644
+index 00000000..760f1b45
+--- /dev/null
++++ b/tests/stdin_behavior.rs
+@@ -0,0 +1,88 @@
++use std::io::Write;
++use std::process::{Command, Stdio};
++
++#[test]
++fn test_stdin_ignored_by_default_without_flag() {
++    let mut child = Command::new(env!("CARGO_BIN_EXE_eza"))
++        .arg("--oneline")
++        .arg("--color=never")
++        .stdin(Stdio::piped())
++        .stdout(Stdio::piped())
++        .spawn()
++        .expect("Failed to spawn eza");
++
++    {
++        let mut stdin = child.stdin.take().expect("Failed to open stdin");
++        stdin.write_all(b"non_existent_file_xyz_123\n").unwrap();
++    }
++
++    let output = child.wait_with_output().expect("Failed to read stdout");
++    assert!(output.status.success());
++    let stdout = String::from_utf8_lossy(&output.stdout);
++    assert!(stdout.contains("Cargo.toml") || stdout.contains("src"));
++    assert!(!stdout.contains("non_existent_file_xyz_123"));
++}
++
++#[test]
++fn test_stdin_empty_input_without_flag_lists_current_dir() {
++    let mut child = Command::new(env!("CARGO_BIN_EXE_eza"))
++        .arg("--oneline")
++        .arg("--color=never")
++        .stdin(Stdio::piped())
++        .stdout(Stdio::piped())
++        .spawn()
++        .expect("Failed to spawn eza");
++
++    {
++        let _ = child.stdin.take();
++    }
++
++    let output = child.wait_with_output().expect("Failed to read stdout");
++    assert!(output.status.success());
++    let stdout = String::from_utf8_lossy(&output.stdout);
++    assert!(stdout.contains("Cargo.toml") || stdout.contains("src"));
++}
++
++#[test]
++fn test_stdin_explicit_flag_reads_paths() {
++    let mut child = Command::new(env!("CARGO_BIN_EXE_eza"))
++        .arg("--stdin")
++        .arg("--oneline")
++        .arg("--color=never")
++        .stdin(Stdio::piped())
++        .stdout(Stdio::piped())
++        .spawn()
++        .expect("Failed to spawn eza");
++
++    {
++        let mut stdin = child.stdin.take().expect("Failed to open stdin");
++        stdin.write_all(b"src\nCargo.toml\n").unwrap();
++    }
++
++    let output = child.wait_with_output().expect("Failed to read stdout");
++    assert!(output.status.success());
++    let stdout = String::from_utf8_lossy(&output.stdout);
++    assert!(stdout.contains("src"));
++    assert!(stdout.contains("Cargo.toml"));
++}
++
++#[test]
++fn test_stdin_explicit_flag_with_empty_input_lists_nothing() {
++    let mut child = Command::new(env!("CARGO_BIN_EXE_eza"))
++        .arg("--stdin")
++        .arg("--oneline")
++        .arg("--color=never")
++        .stdin(Stdio::piped())
++        .stdout(Stdio::piped())
++        .spawn()
++        .expect("Failed to spawn eza");
++
++    {
++        let _ = child.stdin.take();
++    }
++
++    let output = child.wait_with_output().expect("Failed to read stdout");
++    assert!(output.status.success());
++    let stdout = String::from_utf8_lossy(&output.stdout);
++    assert!(stdout.trim().is_empty());
++}
+-- 
+2.56.1
+

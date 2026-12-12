@@ -1,7 +1,7 @@
 pkgbase = eza
 	pkgdesc = A modern replacement for ls (community fork of exa)
 	pkgver = 0.23.5
-	pkgrel = 2
+	pkgrel = 2.2
 	url = https://github.com/eza-community/eza
 	arch = x86_64
 	license = EUPL-1.2
@@ -16,7 +16,13 @@ pkgbase = eza
 	conflicts = exa
 	replaces = exa
 	source = https://github.com/eza-community/eza/archive/refs/tags/v0.23.5/eza-0.23.5.tar.gz
+	source = 0001-fix-cli-require-explicit-stdin-flag-to-read-standard.patch
+	source = 0002-fix-tests-handle-potential-BrokenPipe-in-integration.patch
 	sha256sums = bbf179f2611c904014431740b559e8055276c12fcf978a7e31c271663548337f
+	sha256sums = 6862bb708fb10fe6f1fa3b63c455c14a2c23720fa2fb08076340570a3d843294
+	sha256sums = 8694d1057e9fdb707a7c0e7023706fc537b1d48b7758f1038811489a6fd92527
 	b2sums = dd5c8d231210000db2a9bbe3d4063eb1b6a00fd3336c8424861664250dd2948a4d3b1f3d2fd0a4966b0ef68151c26bf8e3236f1a64142c9ab960cf20e62cb2e3
+	b2sums = bb5470e31f453a3213d8fe5786189d700fbda7ef4a2a80b0519e5e8bad17e1a5098b077b7796096ddd1e6919c39323e92dd0ca535ce8bd62c87f215aa2187538
+	b2sums = 8d4ea640987d1830339b95c4963f2fb9f28323b83cb7b292eec1e831689aba9b9ff37c2fbc58133c18a4f3885b2470d81546e97e3467aedd079305335de2116d
 
 pkgname = eza

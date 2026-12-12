@@ -1,0 +1,65 @@
+From 1b9d1ed10dcbd31c6c1f50edd7db8be95fdbb4a7 Mon Sep 17 00:00:00 2001
+From: cha133 <cha133@vip.qq.com>
+Date: Fri, 21 Aug 2026 23:35:14 +0800
+Subject: [PATCH 2/2] fix(tests): handle potential BrokenPipe in integration
+ test and update version snapshots
+
+---
+ tests/ptests/ptest_a82ad7ec2e961f84.stdout |  2 +-
+ tests/ptests/ptest_af29d370729835d8.stdout |  2 +-
+ tests/stdin_behavior.rs                    | 12 ++++++------
+ 3 files changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/tests/ptests/ptest_a82ad7ec2e961f84.stdout b/tests/ptests/ptest_a82ad7ec2e961f84.stdout
+index ca3b7e3a..a0354c86 100644
+--- a/tests/ptests/ptest_a82ad7ec2e961f84.stdout
++++ b/tests/ptests/ptest_a82ad7ec2e961f84.stdout
+@@ -1,4 +1,4 @@
+ eza eza - A modern, maintained replacement for ls
+-v0.23.4 [+git] (pre-release debug build!)
++v0.23.5 [+git] (pre-release debug build!)
+ https://github.com/eza-community/eza
+ 
+diff --git a/tests/ptests/ptest_af29d370729835d8.stdout b/tests/ptests/ptest_af29d370729835d8.stdout
+index ca3b7e3a..a0354c86 100644
+--- a/tests/ptests/ptest_af29d370729835d8.stdout
++++ b/tests/ptests/ptest_af29d370729835d8.stdout
+@@ -1,4 +1,4 @@
+ eza eza - A modern, maintained replacement for ls
+-v0.23.4 [+git] (pre-release debug build!)
++v0.23.5 [+git] (pre-release debug build!)
+ https://github.com/eza-community/eza
+ 
+diff --git a/tests/stdin_behavior.rs b/tests/stdin_behavior.rs
+index 760f1b45..654c9657 100644
+--- a/tests/stdin_behavior.rs
++++ b/tests/stdin_behavior.rs
+@@ -11,9 +11,10 @@ fn test_stdin_ignored_by_default_without_flag() {
+         .spawn()
+         .expect("Failed to spawn eza");
+ 
+-    {
+-        let mut stdin = child.stdin.take().expect("Failed to open stdin");
+-        stdin.write_all(b"non_existent_file_xyz_123\n").unwrap();
++    if let Some(mut stdin) = child.stdin.take() {
++        // eza may exit immediately without reading from stdin (expected behavior),
++        // so writing to the pipe might result in BrokenPipe on Unix.
++        let _ = stdin.write_all(b"non_existent_file_xyz_123\n");
+     }
+ 
+     let output = child.wait_with_output().expect("Failed to read stdout");
+@@ -54,9 +55,8 @@ fn test_stdin_explicit_flag_reads_paths() {
+         .spawn()
+         .expect("Failed to spawn eza");
+ 
+-    {
+-        let mut stdin = child.stdin.take().expect("Failed to open stdin");
+-        stdin.write_all(b"src\nCargo.toml\n").unwrap();
++    if let Some(mut stdin) = child.stdin.take() {
++        let _ = stdin.write_all(b"src\nCargo.toml\n");
+     }
+ 
+     let output = child.wait_with_output().expect("Failed to read stdout");
+-- 
+2.56.1
+
